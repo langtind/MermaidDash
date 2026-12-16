@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   authStatus,
   authMe,
-  authRefresh,
+  refreshAccessToken,
   authLogout,
   authLogin,
   authRegister,
@@ -137,13 +137,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           setUser(response.user);
           localStorage.setItem(USER_KEY, JSON.stringify(response.user));
         } catch {
-          if (isShareFlow) {
-            localStorage.removeItem(USER_KEY);
-            setUser(null);
-            return;
-          }
           try {
-            await authRefresh();
+            // Shared single-flight refresh: the editor and this provider can
+            // both hit an expired token on a reloaded tab, and two independent
+            // refreshes race the single-use rotation. Share pages refresh too;
+            // anonymous visitors just fail it and stay anonymous.
+            await refreshAccessToken();
             const userResponse = await authMe();
             setUser(userResponse.user);
             localStorage.setItem(USER_KEY, JSON.stringify(userResponse.user));

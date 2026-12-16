@@ -37,6 +37,7 @@ const AUTH_STATUS_TTL_MS = 5000;
 
 type RetriableRequestConfig = {
   _retry?: boolean;
+  _probeRetry?: boolean;
   _csrfRetry?: boolean;
   _authModeRetry?: boolean;
   url?: string;
@@ -244,7 +245,7 @@ const redirectToLogin = async () => {
 
 let refreshPromise: Promise<void> | null = null;
 
-const refreshAccessToken = async (): Promise<void> => {
+export const refreshAccessToken = async (): Promise<void> => {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       await authRefresh();
@@ -254,6 +255,29 @@ const refreshAccessToken = async (): Promise<void> => {
   }
 
   return refreshPromise;
+};
+
+let sessionProbeCache: { value: boolean; fetchedAt: number } | null = null;
+const SESSION_PROBE_TTL_MS = 3000;
+
+// A failed refresh is ambiguous: the session may really be gone, or a
+// concurrent refresh (another tab, or AuthContext on mount) won the
+// single-use rotation race and already renewed the shared cookie jar.
+// Asking the server tells them apart; the short cache stops simultaneous
+// 401s from each sending their own probe.
+const probeSessionAlive = async (): Promise<boolean> => {
+  const now = Date.now();
+  if (sessionProbeCache && now - sessionProbeCache.fetchedAt < SESSION_PROBE_TTL_MS) {
+    return sessionProbeCache.value;
+  }
+  try {
+    await authMe();
+    sessionProbeCache = { value: true, fetchedAt: Date.now() };
+    return true;
+  } catch {
+    sessionProbeCache = { value: false, fetchedAt: Date.now() };
+    return false;
+  }
 };
 
 api.interceptors.request.use(
@@ -305,10 +329,10 @@ api.interceptors.response.use(
         window.location.pathname.startsWith("/shared/");
       const authEnabled = !isAuthRoute ? await getAuthEnabledStatus() : true;
 
-      // Share links can grant access to drawings without a logged-in user session.
-      // In that flow, attempting refresh-token rotation on unrelated 401s (e.g. /library)
-      // just adds latency and extra failed requests.
-      if (isShareFlow && !isAuthRoute) {
+      // Share pages still refresh an expired access token for signed-in
+      // visitors; anonymous visitors fail the refresh and stay anonymous
+      // (no login redirect below).
+      if (isShareFlow && isAuthRoute) {
         return Promise.reject(error);
       }
 
@@ -326,6 +350,10 @@ api.interceptors.response.use(
           await refreshAccessToken();
           return api(originalRequest as any);
         } catch {
+          if (!originalRequest._probeRetry && (await probeSessionAlive())) {
+            originalRequest._probeRetry = true;
+            return api(originalRequest as any);
+          }
           clearStoredAuth();
           if (!isShareFlow) {
             await redirectToLogin();
@@ -335,6 +363,12 @@ api.interceptors.response.use(
       }
 
       if (!isAuthRoute) {
+        // The refreshed retry 401'd too: one probe-backed attempt, then treat
+        // the session as gone.
+        if (!originalRequest._probeRetry && (await probeSessionAlive())) {
+          originalRequest._probeRetry = true;
+          return api(originalRequest as any);
+        }
         clearStoredAuth();
         if (!isShareFlow) {
           await redirectToLogin();
