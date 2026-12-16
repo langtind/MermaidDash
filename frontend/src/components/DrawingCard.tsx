@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { InlineEditInput } from './InlineEditInput';
 import { createPortal } from 'react-dom';
 import { PenTool, Trash2, FolderInput, ArrowRight, Check, Clock, Copy, Download, Loader2, GitBranch } from 'lucide-react';
 import type { DrawingSummary, Collection } from '../types';
@@ -47,7 +48,6 @@ export const DrawingCard: React.FC<DrawingCardProps> = ({
   const [isRenaming, setIsRenaming] = useState(false);
   const [showMoveSubmenu, setShowMoveSubmenu] = useState(false);
   const [showCollectionDropdown, setShowCollectionDropdown] = useState(false);
-  const [newName, setNewName] = useState(drawing.name);
   const previewSvg = drawing.preview ?? null;
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -74,14 +74,6 @@ export const DrawingCard: React.FC<DrawingCardProps> = ({
     document.addEventListener('click', handleClick);
     return () => document.removeEventListener('click', handleClick);
   }, []);
-
-  const handleRenameSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newName.trim()) {
-      onRename(drawing.id, newName);
-      setIsRenaming(false);
-    }
-  };
 
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -158,23 +150,21 @@ export const DrawingCard: React.FC<DrawingCardProps> = ({
 
         <div className="p-3 sm:p-4 lg:p-5 bg-white dark:bg-neutral-900 rounded-b-2xl relative z-10">
           {isRenaming ? (
-            <form
-              onSubmit={handleRenameSubmit}
+            <div
               onClick={e => e.stopPropagation()}
               onPointerDown={e => e.stopPropagation()}
               onMouseDown={e => e.stopPropagation()}
             >
-              <input
+              <InlineEditInput
                 autoFocus
-                type="text"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onBlur={() => setIsRenaming(false)}
+                initialValue={drawing.name}
+                onCommit={(name) => onRename(drawing.id, name)}
+                onClose={() => setIsRenaming(false)}
                 onDragStart={(e) => e.stopPropagation()}
                 onMouseDown={(e) => e.stopPropagation()}
                 className="w-full px-2 py-1 -ml-2 text-sm sm:text-base font-bold text-slate-900 dark:text-white border-2 border-black dark:border-neutral-600 rounded-lg focus:outline-none shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,0.2)] bg-white dark:bg-neutral-800"
               />
-            </form>
+            </div>
           ) : (
             <h3
               className="text-sm sm:text-base font-bold text-slate-800 dark:text-neutral-100 truncate cursor-text select-none group-hover:text-neutral-900 dark:group-hover:text-white transition-colors"

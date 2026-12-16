@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { InlineEditInput } from './InlineEditInput';
 import { useNavigate } from 'react-router-dom';
 import { LayoutGrid, Folder, Plus, Trash2, Edit2, Archive, FolderOpen, Settings as SettingsIcon, User, LogOut, Shield } from 'lucide-react';
 import type { Collection } from '../types';
@@ -29,9 +30,8 @@ interface SidebarItemProps {
   extraAction?: React.ReactNode;
   isEditing?: boolean;
   editValue?: string;
-  onEditChange?: (val: string) => void;
-  onEditSubmit?: (e: React.FormEvent) => void;
-  onEditBlur?: () => void;
+  onEditCommit?: (val: string) => void;
+  onEditClose?: () => void;
   onDrop?: (e: React.DragEvent, collectionId: string | null) => void;
 }
 
@@ -46,9 +46,8 @@ const SidebarItem: React.FC<SidebarItemProps> = ({
   extraAction,
   isEditing,
   editValue,
-  onEditChange,
-  onEditSubmit,
-  onEditBlur,
+  onEditCommit,
+  onEditClose,
   onDrop
 }) => {
   const [isDragOver, setIsDragOver] = useState(false);
@@ -56,16 +55,15 @@ const SidebarItem: React.FC<SidebarItemProps> = ({
   return (
     <div className="relative group/item pl-3 pr-2">
       {isEditing ? (
-        <form onSubmit={onEditSubmit} className="py-1">
-          <input
+        <div className="py-1">
+          <InlineEditInput
             autoFocus
-            type="text"
-            value={editValue}
-            onChange={(e) => onEditChange?.(e.target.value)}
+            initialValue={editValue ?? ''}
+            onCommit={(val) => onEditCommit?.(val)}
+            onClose={() => onEditClose?.()}
             className="w-full px-3 py-2 text-sm bg-white dark:bg-neutral-800 border-2 border-black dark:border-neutral-700 rounded-lg shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,0.2)] outline-none font-bold text-slate-900 dark:text-white"
-            onBlur={onEditBlur}
           />
-        </form>
+        </div>
       ) : (
         <div
           role="button"
@@ -126,7 +124,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [isCreating, setIsCreating] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState('');
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; type: 'item' | 'background'; id?: string } | null>(null);
   const [collectionToDelete, setCollectionToDelete] = useState<string | null>(null);
   const [isTrashDragOver, setIsTrashDragOver] = useState(false);
@@ -143,14 +140,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       onCreateCollection(newCollectionName);
       setNewCollectionName('');
       setIsCreating(false);
-    }
-  };
-
-  const handleEditSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingId && editName.trim()) {
-      onEditCollection(editingId, editName);
-      setEditingId(null);
     }
   };
 
@@ -253,14 +242,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => onSelectCollection(collection.id)}
                 onDoubleClick={() => {
                   setEditingId(collection.id);
-                  setEditName(collection.name);
                 }}
                 onContextMenu={(e) => handleItemContextMenu(e, collection.id)}
                 isEditing={editingId === collection.id}
-                editValue={editName}
-                onEditChange={setEditName}
-                onEditSubmit={handleEditSubmit}
-                onEditBlur={() => setEditingId(null)}
+                editValue={collection.name}
+                onEditCommit={(name) => onEditCollection(collection.id, name)}
+                onEditClose={() => setEditingId(null)}
                 onDrop={onDrop}
               />
             ))}
@@ -382,7 +369,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     const collection = collections.find(c => c.id === contextMenu.id);
                     if (collection) {
                       setEditingId(collection.id);
-                      setEditName(collection.name);
                     }
                     setContextMenu(null);
                   }}
