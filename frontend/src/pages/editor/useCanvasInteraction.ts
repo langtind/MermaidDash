@@ -5,11 +5,11 @@ export type ToolMode = 'pan' | 'select' | 'style' | 'add-node' | 'connector' | '
 
 type SvgPanZoomInstance = ReturnType<typeof svgPanZoom>;
 
-export function useCanvasInteraction() {
-  const [toolMode, setToolMode] = useState<ToolMode>(null);
+export function useCanvasInteraction(initialToolMode: ToolMode = null) {
+  const [toolMode, setToolMode] = useState<ToolMode>(initialToolMode);
   const [zoomLevel, setZoomLevel] = useState(1);
   const instanceRef = useRef<SvgPanZoomInstance | null>(null);
-  const toolModeRef = useRef<ToolMode>(null);
+  const toolModeRef = useRef<ToolMode>(initialToolMode);
 
   // Keep ref in sync for use in callbacks
   useEffect(() => {
@@ -18,6 +18,7 @@ export function useCanvasInteraction() {
 
   // Space key for temporary pan mode
   const spaceHeldRef = useRef(false);
+  const modeBeforeSpaceRef = useRef<ToolMode>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -27,6 +28,7 @@ export function useCanvasInteraction() {
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
         e.preventDefault();
         spaceHeldRef.current = true;
+        modeBeforeSpaceRef.current = toolModeRef.current;
         setToolMode('pan');
       }
     };
@@ -34,7 +36,7 @@ export function useCanvasInteraction() {
       if (e.code === 'Space' && spaceHeldRef.current) {
         e.preventDefault();
         spaceHeldRef.current = false;
-        setToolMode(null);
+        setToolMode(modeBeforeSpaceRef.current);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -72,8 +74,6 @@ export function useCanvasInteraction() {
 
     // Scale down so content fits within visible width
     const zoom = pz.getZoom();
-    const realZoom = sizes.realZoom;
-    const contentWidth = sizes.viewBox.width * realZoom;
     const newZoom = zoom * (visibleWidth / viewportWidth);
     pz.zoom(newZoom);
 

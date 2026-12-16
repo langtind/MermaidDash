@@ -87,6 +87,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
           opts.onClick?.();
         }}
         title={label}
+        aria-pressed={!!isActive}
         className={`
           relative p-2.5 rounded-xl transition-all
           ${isActive

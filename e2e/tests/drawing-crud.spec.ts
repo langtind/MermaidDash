@@ -6,6 +6,7 @@ import {
   getDrawing,
   listDrawings,
 } from "./helpers/api";
+import { openCodePanel } from "./helpers/editor";
 import { bulkActionOnCard } from "./helpers/ui";
 
 /**
@@ -34,6 +35,7 @@ const typeIntoMermaidSource = async (
   page: import("@playwright/test").Page,
   text: string
 ) => {
+  await openCodePanel(page);
   const monaco = page.locator(".monaco-editor").first();
   // Generous: @monaco-editor/react is not configured with a local loader, so the
   // Monaco runtime is fetched from the jsdelivr CDN on first editor mount.

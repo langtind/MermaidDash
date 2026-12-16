@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createDrawing, deleteDrawing, getDrawing } from "./helpers/api";
+import { openCodePanel } from "./helpers/editor";
 
 /**
  * E2E Tests for Real-time Collaboration
@@ -20,6 +21,7 @@ const EDITOR_READY_TIMEOUT = 45000;
  */
 const waitForEditor = async (page: Page) => {
   await page.waitForSelector("[data-mermaid-canvas]", { timeout: EDITOR_READY_TIMEOUT });
+  await openCodePanel(page);
   await page
     .locator(".monaco-editor")
     .first()

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState, useRef, useMemo } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Loader2, Share2, Sparkles } from 'lucide-react';
 import mermaid from 'mermaid';
-import debounce from 'lodash/debounce';
 import { Toaster, toast } from 'sonner';
 import { io, type Socket } from 'socket.io-client';
 import type { UserIdentity } from '../utils/identity';
@@ -11,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import * as api from '../api';
 import { useTheme } from '../context/ThemeContext';
 import { useEditorChrome } from './editor/useEditorChrome';
+import { useDebouncedCallback } from '../hooks/useDebouncedCallback';
 import { useEditorIdentity } from './editor/useEditorIdentity';
 import { ShareModal } from '../components/ShareModal';
 import { EditorCanvas } from './editor/EditorCanvas';
@@ -70,7 +70,10 @@ export const Editor: React.FC = () => {
   const [isShareOpen, setIsShareOpen] = useState(false);
 
   // Visual editor state
-  const [codePanelOpen, setCodePanelOpen] = useState(true);
+  // A direct visit (shared link, bookmark, reload) has no in-app history entry:
+  // open in viewing mode with the code hidden and pan active.
+  const [openedViaDirectLink] = useState(() => location.key === 'default');
+  const [codePanelOpen, setCodePanelOpen] = useState(!openedViaDirectLink);
   const [autoUpdate, setAutoUpdate] = useState(true);
   const [showShapePicker, setShowShapePicker] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
@@ -106,7 +109,7 @@ export const Editor: React.FC = () => {
   const {
     toolMode, setToolMode, zoomLevel,
     zoomIn, zoomOut, fitToScreen, initSvgPanZoom,
-  } = useCanvasInteraction();
+  } = useCanvasInteraction(openedViaDirectLink ? 'pan' : null);
 
   // Keep refs in sync
   useEffect(() => {
@@ -174,10 +177,7 @@ export const Editor: React.FC = () => {
   }, [theme, renderMermaidPreview]);
 
   // Debounced mermaid render
-  const debouncedRender = useMemo(
-    () => debounce((c: string) => renderMermaidPreview(c), MERMAID_RENDER_DEBOUNCE_MS),
-    [renderMermaidPreview]
-  );
+  const debouncedRender = useDebouncedCallback(renderMermaidPreview, MERMAID_RENDER_DEBOUNCE_MS);
 
   // Save function
   const saveDrawing = useCallback(async (drawingContent: string) => {
@@ -220,21 +220,11 @@ export const Editor: React.FC = () => {
   }, [id, canEdit]);
 
   // Debounced auto-save
-  const debouncedSave = useMemo(
-    () => debounce((c: string) => saveDrawing(c), AUTO_SAVE_DEBOUNCE_MS),
-    [saveDrawing]
-  );
+  const debouncedSave = useDebouncedCallback(saveDrawing, AUTO_SAVE_DEBOUNCE_MS);
 
   const debouncedRenderRef = useRef(debouncedRender);
   useEffect(() => { debouncedRenderRef.current = debouncedRender; }, [debouncedRender]);
 
-  // Cleanup debounced functions
-  useEffect(() => {
-    return () => {
-      debouncedRender.cancel();
-      debouncedSave.cancel();
-    };
-  }, [debouncedRender, debouncedSave]);
 
   // Handle content change (from code editor — debounced render)
   const handleContentChange = useCallback((value: string | undefined) => {
@@ -345,7 +335,7 @@ export const Editor: React.FC = () => {
   // Toolbar action handlers
   const nextNodeId = useCallback(() => {
     const c = contentRef.current;
-    const existing = c.match(/\b([A-Z])[\[\(\{<]/g) || [];
+    const existing = c.match(/\b([A-Z])[[({<]/g) || [];
     const usedLetters = new Set(existing.map(m => m[0]));
     for (let i = 0; i < 26; i++) {
       const letter = String.fromCharCode(65 + i);
