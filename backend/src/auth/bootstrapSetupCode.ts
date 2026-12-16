@@ -72,8 +72,12 @@ export const shouldRequireBootstrapSetupCode = async (
   const { systemConfig, bootstrapUser, activeUsers } = await getBootstrapState(prisma, {
     authMode: options.authMode,
   });
+  // Match getAuthEnabled(): non-local modes always have auth on, regardless of
+  // the stored toggle (which may be false if the DB was created in local mode).
+  const authEnabled =
+    options.authMode !== "local" ? true : Boolean(systemConfig.authEnabled);
   return (
-    Boolean(systemConfig.authEnabled) &&
+    authEnabled &&
     Boolean(bootstrapUser) &&
     bootstrapUser?.isActive === false &&
     activeUsers === 0
