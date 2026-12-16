@@ -32,6 +32,7 @@ Core user-facing features include a split-view editor (Monaco + live Mermaid pre
   - `docker compose -f docker-compose.prod.yml logs backend --tail=200 | grep "BOOTSTRAP SETUP"`
 - For local helper debugging with compose (repo checkout): `docker compose up -d` (uses `docker-compose.yml`; use `-f docker-compose.prod.yml` if you deployed from Docker Hub images)
 - Must-read first for common user issues: `README.md`
+- Pulling changes from the upstream fork (ExcaliDash), releasing and deploying to Tower: `docs/UPSTREAM.md`
 
 ### Pinning And Switching Docker Tags
 
